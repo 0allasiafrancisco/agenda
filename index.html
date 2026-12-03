@@ -56,6 +56,9 @@ input{font:inherit;width:100%;padding:11px;border:1px solid var(--linea);border-
 </section>
 </main>
 <script>
+const EN=new URLSearchParams(location.search).get("lang")==="en";
+const L=EN?"en-US":"es-AR";
+const local=(d,h)=>new Date(`${clave(d)}T${h}:00-03:00`).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
 const NUMERO="5493515123841";
 const API="https://script.google.com/macros/s/AKfycbxd8Ejm9KCiRHWNoxVC1qcQEi7Zhvnw0U2vvud7q4DMIFalO9BFB74qj9bNei4h3b8/exec"; // URL del script de Google; vacia = sin disponibilidad automatica
 let ocupados={};
@@ -72,14 +75,14 @@ const FERIADOS=["12-8","12-25","1-1"];
 const $=id=>document.getElementById(id);
 const hoy=new Date();hoy.setHours(0,0,0,0);
 let vista=new Date(hoy.getFullYear(),hoy.getMonth(),1),dia=null,hora=null;
-const largo=d=>d.toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"});
+const largo=d=>d.toLocaleDateString(L,{weekday:"long",day:"numeric",month:"long"});
 $("empresa").value=new URLSearchParams(location.search).get("empresa")||"";
 function boton(texto,activo,alTocar){const b=document.createElement("button");b.type="button";b.textContent=texto;b.setAttribute("aria-pressed",activo);b.onclick=alTocar;return b}
 function pintar(){
-  $("titulo").textContent=vista.toLocaleDateString("es-AR",{month:"long",year:"numeric"});
+  $("titulo").textContent=vista.toLocaleDateString(L,{month:"long",year:"numeric"});
   $("ant").disabled=vista<=new Date(hoy.getFullYear(),hoy.getMonth(),1);
   const g=$("dias");g.innerHTML="";
-  ["lu","ma","mi","ju","vi","sá","do"].forEach(n=>{const s=document.createElement("span");s.textContent=n;g.append(s)});
+  (EN?["Mo","Tu","We","Th","Fr","Sa","Su"]:["lu","ma","mi","ju","vi","sá","do"]).forEach(n=>{const s=document.createElement("span");s.textContent=n;g.append(s)});
   for(let i=0;i<(vista.getDay()+6)%7;i++)g.append(document.createElement("i"));
   const total=new Date(vista.getFullYear(),vista.getMonth()+1,0).getDate();
   for(let n=1;n<=total;n++){
@@ -90,15 +93,25 @@ function pintar(){
     g.append(b);
   }
   $("horas").replaceChildren(...HORAS.map(h=>{
-    const b=boton(h,h===hora,()=>{hora=h;pintar()});
+    const b=boton(EN&&dia?local(dia,h):h,h===hora,()=>{hora=h;pintar()});
     if(API&&dia){const t=tomado(dia,h);b.disabled=t;b.className=t?"ocupado":"libre";if(t)b.setAttribute("aria-label",h+" ocupado");}
     return b;}));
-  $("resumen").textContent=dia&&hora?`Elegiste el ${largo(dia)} a las ${hora} (hora de Argentina).`:"Elegí un día y una hora.";
+  $("resumen").textContent=EN?(dia&&hora?`You picked ${largo(dia)} at ${local(dia,hora)} (your local time).`:"Pick a day, then a time."):dia&&hora?`Elegiste el ${largo(dia)} a las ${hora} (hora de Argentina).`:"Elegí un día y una hora.";
   $("enviar").disabled=!(dia&&hora);
 }
 $("ant").onclick=()=>{vista.setMonth(vista.getMonth()-1);pintar()};
 $("sig").onclick=()=>{vista.setMonth(vista.getMonth()+1);pintar()};
 $("enviar").onclick=async()=>{
+  if(EN){
+    const m=$("correo").value.trim(),e=$("empresa").value.trim(),n=$("nombre").value.trim();
+    if(!/^[^@ ]+@[^@ ]+\.[^@ ]+$/.test(m)){$("resumen").textContent="Please enter your email so I can confirm.";return;}
+    $("enviar").disabled=true;$("resumen").textContent="Booking...";
+    let res={};
+    try{res=await (await fetch(API,{method:"POST",body:JSON.stringify({fecha:clave(dia),hora,nombre:m+" "+n,empresa:e})})).json();}catch(x){}
+    if(res.ok){$("resumen").textContent="Booked. Please reply to my email so I can send you the call link.";return;}
+    if(res.ocupado){hora=null;await cargar();$("resumen").textContent="That time was just taken. Please pick another.";return;}
+    $("enviar").disabled=false;$("resumen").textContent="Something went wrong. Please reply to my email with a time that works.";return;
+  }
   const n=$("nombre").value.trim(),e=$("empresa").value.trim();
   const texto=`Hola Francisco${n?", soy "+n:""}${e?" de "+e:""}. Quiero agendar la reunión el ${largo(dia)} a las ${hora}.`;
   if(API){
@@ -111,6 +124,16 @@ $("enviar").onclick=async()=>{
   }
   location.href=`https://wa.me/${NUMERO}?text=${encodeURIComponent(texto)}`;
 };
+if(EN){
+  document.documentElement.lang="en";document.title="Book a call with Francisco Allasia";
+  document.querySelector("header small").textContent="Web development";
+  document.querySelector("h1").textContent="Pick a time for our call";
+  document.querySelector("h1+p").textContent="15 minutes. I will show you the demo.";
+  const t=document.querySelectorAll("h2");t[0].textContent="1. Day";t[1].textContent="2. Time (your local time)";t[2].textContent="3. Your details";
+  $("nombre").placeholder="Your name";$("empresa").placeholder="Company";$("ant").setAttribute("aria-label","Previous month");$("sig").setAttribute("aria-label","Next month");
+  const c=document.createElement("input");c.id="correo";c.type="email";c.placeholder="Your email";c.autocomplete="email";c.setAttribute("aria-label","Your email");$("empresa").after(c);
+  $("enviar").textContent="Book the call";
+}
 pintar();
 cargar();
 </script>
