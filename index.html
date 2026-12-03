@@ -40,7 +40,7 @@ input{font:inherit;width:100%;padding:11px;border:1px solid var(--linea);border-
 <body>
 <main>
 <header><div class="logo">FA</div><div><strong>Francisco Allasia</strong><small>Desarrollo web</small></div></header>
-<section><h1>Elegí cuándo vemos la demo</h1><p>Son 15 minutos. Al terminar se abre WhatsApp con tu pedido ya escrito.</p></section>
+<section><h1>Elegí cuándo nos reunimos</h1><p>Son 15 minutos. Al terminar se abre WhatsApp con tu pedido ya escrito.</p></section>
 <section>
 <h2>1. Día</h2>
 <div class="mes"><button class="flecha" id="ant" aria-label="Mes anterior">&lsaquo;</button><span id="titulo"></span><button class="flecha" id="sig" aria-label="Mes siguiente">&rsaquo;</button></div>
@@ -100,7 +100,7 @@ $("ant").onclick=()=>{vista.setMonth(vista.getMonth()-1);pintar()};
 $("sig").onclick=()=>{vista.setMonth(vista.getMonth()+1);pintar()};
 $("enviar").onclick=async()=>{
   const n=$("nombre").value.trim(),e=$("empresa").value.trim();
-  const texto=`Hola Francisco${n?", soy "+n:""}${e?" de "+e:""}. Quiero ver la demo el ${largo(dia)} a las ${hora}.`;
+  const texto=`Hola Francisco${n?", soy "+n:""}${e?" de "+e:""}. Quiero agendar la reunión el ${largo(dia)} a las ${hora}.`;
   if(API){
     $("enviar").disabled=true;$("resumen").textContent="Reservando...";
     try{
