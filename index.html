@@ -23,6 +23,8 @@ p{color:var(--gris)}
 .grilla span{font-size:12px;color:var(--gris)}
 button{font:inherit;cursor:pointer;border:1px solid var(--linea);background:#fff;color:var(--tinta);border-radius:8px}
 button:disabled{color:#c2c8d3;border-color:transparent;cursor:default}
+button.ocupado:disabled{background:#fdecec;border-color:#f3b4b4;color:#b42318;text-decoration:line-through}
+button.libre{border-color:#9fd5b4}
 button[aria-pressed=true]{background:var(--azul);border-color:var(--azul);color:#fff}
 button:focus-visible,input:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
 .grilla button{aspect-ratio:1}
@@ -55,6 +57,16 @@ input{font:inherit;width:100%;padding:11px;border:1px solid var(--linea);border-
 </main>
 <script>
 const NUMERO="5493515123841";
+const API="https://script.google.com/macros/s/AKfycbxd8Ejm9KCiRHWNoxVC1qcQEi7Zhvnw0U2vvud7q4DMIFalO9BFB74qj9bNei4h3b8/exec"; // URL del script de Google; vacia = sin disponibilidad automatica
+let ocupados={};
+const clave=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const tomado=(d,h)=>!!d&&(ocupados[clave(d)]||[]).includes(h);
+async function cargar(){
+  if(!API)return;
+  try{ocupados=(await (await fetch(API)).json()).ocupados||{};}catch(e){}
+  if(tomado(dia,hora))hora=null;
+  pintar();
+}
 const HORAS=["09:00","10:00","11:00","12:00","14:00","15:00","16:00","17:00"];
 const FERIADOS=["12-8","12-25","1-1"];
 const $=id=>document.getElementById(id);
@@ -72,21 +84,35 @@ function pintar(){
   const total=new Date(vista.getFullYear(),vista.getMonth()+1,0).getDate();
   for(let n=1;n<=total;n++){
     const d=new Date(vista.getFullYear(),vista.getMonth(),n);
-    const b=boton(n,!!dia&&+d===+dia,()=>{dia=d;pintar()});
-    b.disabled=d<=hoy||d.getDay()%6===0||FERIADOS.includes(`${d.getMonth()+1}-${n}`);b.setAttribute("aria-label",largo(d));g.append(b);
+    const b=boton(n,!!dia&&+d===+dia,()=>{dia=d;if(tomado(d,hora))hora=null;pintar()});
+    b.disabled=d<=hoy||d.getDay()%6===0||FERIADOS.includes(`${d.getMonth()+1}-${n}`);b.setAttribute("aria-label",largo(d));
+    if(API&&!b.disabled){const lleno=HORAS.every(h=>tomado(d,h));b.disabled=lleno;b.className=lleno?"ocupado":"libre";}
+    g.append(b);
   }
-  $("horas").replaceChildren(...HORAS.map(h=>boton(h,h===hora,()=>{hora=h;pintar()})));
+  $("horas").replaceChildren(...HORAS.map(h=>{
+    const b=boton(h,h===hora,()=>{hora=h;pintar()});
+    if(API&&dia){const t=tomado(dia,h);b.disabled=t;b.className=t?"ocupado":"libre";if(t)b.setAttribute("aria-label",h+" ocupado");}
+    return b;}));
   $("resumen").textContent=dia&&hora?`Elegiste el ${largo(dia)} a las ${hora} (hora de Argentina).`:"Elegí un día y una hora.";
   $("enviar").disabled=!(dia&&hora);
 }
 $("ant").onclick=()=>{vista.setMonth(vista.getMonth()-1);pintar()};
 $("sig").onclick=()=>{vista.setMonth(vista.getMonth()+1);pintar()};
-$("enviar").onclick=()=>{
+$("enviar").onclick=async()=>{
   const n=$("nombre").value.trim(),e=$("empresa").value.trim();
   const texto=`Hola Francisco${n?", soy "+n:""}${e?" de "+e:""}. Quiero ver la demo el ${largo(dia)} a las ${hora}.`;
+  if(API){
+    $("enviar").disabled=true;$("resumen").textContent="Reservando...";
+    try{
+      const res=await (await fetch(API,{method:"POST",body:JSON.stringify({fecha:clave(dia),hora,nombre:n,empresa:e})})).json();
+      if(res.ocupado){hora=null;await cargar();pintar();$("resumen").textContent="Ese horario se acaba de ocupar. Elegí otro.";return;}
+    }catch(x){}
+    $("enviar").disabled=false;
+  }
   location.href=`https://wa.me/${NUMERO}?text=${encodeURIComponent(texto)}`;
 };
 pintar();
+cargar();
 </script>
 </body>
 </html>
