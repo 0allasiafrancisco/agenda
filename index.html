@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Agendar una reunión con Francisco Allasia</title>
+<style>
+:root{--tinta:#0f1b2d;--azul:#1f5eff;--gris:#5c677a;--linea:#e3e7ee;--fondo:#f3f5f8}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--fondo);color:var(--tinta);padding:20px 12px}
+main{max-width:460px;margin:auto;background:#fff;border:1px solid var(--linea);border-radius:14px;overflow:hidden}
+header{background:var(--tinta);color:#fff;padding:20px 22px;display:flex;gap:12px;align-items:center}
+.logo{width:42px;height:42px;border-radius:10px;background:var(--azul);display:grid;place-items:center;font-weight:800}
+header small{display:block;color:#aab4c8}
+section{padding:20px 22px;border-top:1px solid var(--linea)}
+h1{font-size:21px;margin-bottom:4px}
+h2{font-size:15px;margin-bottom:10px}
+p{color:var(--gris)}
+.mes{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:700}
+#titulo::first-letter{text-transform:uppercase}
+.grilla{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.grilla span{font-size:12px;color:var(--gris)}
+button{font:inherit;cursor:pointer;border:1px solid var(--linea);background:#fff;color:var(--tinta);border-radius:8px}
+button:disabled{color:#c2c8d3;border-color:transparent;cursor:default}
+button[aria-pressed=true]{background:var(--azul);border-color:var(--azul);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+.grilla button{aspect-ratio:1}
+.flecha{width:36px;height:36px}
+.horas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.horas button{padding:9px 0}
+input{font:inherit;width:100%;padding:11px;border:1px solid var(--linea);border-radius:8px;margin-bottom:10px}
+#enviar{width:100%;padding:14px;background:#128c4a;border-color:#128c4a;color:#fff;font-weight:700}
+#enviar:disabled{background:#c9d1dc;border-color:#c9d1dc;color:#fff}
+#resumen{margin-bottom:10px;min-height:1.5em}
+</style>
+</head>
+<body>
+<main>
+<header><div class="logo">FA</div><div><strong>Francisco Allasia</strong><small>Desarrollo web</small></div></header>
+<section><h1>Elegí cuándo vemos la demo</h1><p>Son 15 minutos. Al terminar se abre WhatsApp con tu pedido ya escrito.</p></section>
+<section>
+<h2>1. Día</h2>
+<div class="mes"><button class="flecha" id="ant" aria-label="Mes anterior">&lsaquo;</button><span id="titulo"></span><button class="flecha" id="sig" aria-label="Mes siguiente">&rsaquo;</button></div>
+<div class="grilla" id="dias"></div>
+</section>
+<section><h2>2. Hora</h2><div class="horas" id="horas"></div></section>
+<section>
+<h2>3. Tus datos</h2>
+<input id="nombre" placeholder="Tu nombre" autocomplete="name" aria-label="Tu nombre">
+<input id="empresa" placeholder="Empresa" autocomplete="organization" aria-label="Empresa">
+<p id="resumen" aria-live="polite"></p>
+<button id="enviar" disabled>Confirmar por WhatsApp</button>
+</section>
+</main>
+<script>
+const NUMERO="5493515123841";
+const HORAS=["09:00","10:00","11:00","12:00","14:00","15:00","16:00","17:00"];
+const FERIADOS=["12-8","12-25","1-1"];
+const $=id=>document.getElementById(id);
+const hoy=new Date();hoy.setHours(0,0,0,0);
+let vista=new Date(hoy.getFullYear(),hoy.getMonth(),1),dia=null,hora=null;
+const largo=d=>d.toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"});
+$("empresa").value=new URLSearchParams(location.search).get("empresa")||"";
+function boton(texto,activo,alTocar){const b=document.createElement("button");b.type="button";b.textContent=texto;b.setAttribute("aria-pressed",activo);b.onclick=alTocar;return b}
+function pintar(){
+  $("titulo").textContent=vista.toLocaleDateString("es-AR",{month:"long",year:"numeric"});
+  $("ant").disabled=vista<=new Date(hoy.getFullYear(),hoy.getMonth(),1);
+  const g=$("dias");g.innerHTML="";
+  ["lu","ma","mi","ju","vi","sá","do"].forEach(n=>{const s=document.createElement("span");s.textContent=n;g.append(s)});
+  for(let i=0;i<(vista.getDay()+6)%7;i++)g.append(document.createElement("i"));
+  const total=new Date(vista.getFullYear(),vista.getMonth()+1,0).getDate();
+  for(let n=1;n<=total;n++){
+    const d=new Date(vista.getFullYear(),vista.getMonth(),n);
+    const b=boton(n,!!dia&&+d===+dia,()=>{dia=d;pintar()});
+    b.disabled=d<=hoy||d.getDay()%6===0||FERIADOS.includes(`${d.getMonth()+1}-${n}`);b.setAttribute("aria-label",largo(d));g.append(b);
+  }
+  $("horas").replaceChildren(...HORAS.map(h=>boton(h,h===hora,()=>{hora=h;pintar()})));
+  $("resumen").textContent=dia&&hora?`Elegiste el ${largo(dia)} a las ${hora} (hora de Argentina).`:"Elegí un día y una hora.";
+  $("enviar").disabled=!(dia&&hora);
+}
+$("ant").onclick=()=>{vista.setMonth(vista.getMonth()-1);pintar()};
+$("sig").onclick=()=>{vista.setMonth(vista.getMonth()+1);pintar()};
+$("enviar").onclick=()=>{
+  const n=$("nombre").value.trim(),e=$("empresa").value.trim();
+  const texto=`Hola Francisco${n?", soy "+n:""}${e?" de "+e:""}. Quiero ver la demo el ${largo(dia)} a las ${hora}.`;
+  location.href=`https://wa.me/${NUMERO}?text=${encodeURIComponent(texto)}`;
+};
+pintar();
+</script>
+</body>
+</html>
